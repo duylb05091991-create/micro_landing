@@ -2,86 +2,97 @@
 
 ## 1. Tổng Quan
 
-Hệ thống Micro Lending là một ứng dụng di động cung cấp dịch vụ cho vay nhanh cho khách hàng cá nhân. Hệ thống hỗ trợ hai hình thức cho vay chính: **Tín chấp** (Unsecured Credit) và **Thấu chi** (Overdraft).
+Hệ thống Micro Lending là nền tảng cho vay cung cấp hai sản phẩm dành cho khách hàng cá nhân **đang đi làm hưởng lương** và **là khách hàng hiện hữu của ngân hàng**:
+
+1. **Tín chấp (Unsecured Loan)** - Khoản vay không tài sản đảm bảo, hạn mức tối đa **100 triệu VND**, thời hạn tối đa **7 năm**.
+2. **Thấu chi (Overdraft)** - Hạn mức tín dụng xoay vòng gắn với tài khoản lương, cho phép số dư âm tối đa bằng hạn mức đã duyệt (tối đa **100 triệu VND**), lãi chỉ tính trên số tiền thực tế sử dụng.
+
+Prototype bao phủ toàn bộ vòng đời: chấm điểm tín dụng, phê duyệt hạn mức, giải ngân, trả nợ và xem xét nâng hạn mức.
 
 ---
 
 ## 2. Yêu Cầu Chức Năng (Functional Requirements)
 
-### 2.1 Quản Lý Tài Khoản Người Dùng
+### 2.1 Sản Phẩm Tín Chấp (Unsecured Loan)
 
-- **FR1.1:** Người dùng có thể đăng ký tài khoản với số điện thoại, email, mật khẩu
-- **FR1.2:** Người dùng có thể đăng nhập/đăng xuất
-- **FR1.3:** Xác minh định danh (KYC) - upload CMND/CCCD, chụp ảnh khuôn mặt
-- **FR1.4:** Cập nhật thông tin cá nhân (tên, địa chỉ, nghề nghiệp, thu nhập)
-- **FR1.5:** Quản lý thông tin ngân hàng (thêm/sửa/xóa tài khoản ngân hàng)
-- **FR1.6:** Đặt lại mật khẩu qua email/SMS
+- **FR1.1:** Hệ thống cho phép khách hàng đăng ký khoản vay tín chấp.
+- **FR1.2:** Hệ thống xác thực khách hàng là khách hàng hiện hữu và đang đi làm hưởng lương.
+- **FR1.3:** Hệ thống tích hợp điểm tín dụng từ các hệ thống Credit Scoring và CIC trước khi phê duyệt hạn mức.
+- **FR1.4:** Hệ thống tính hạn mức vay tối đa **100 triệu VND** dựa trên lương và điểm tín dụng.
+- **FR1.5:** Hệ thống tính thời hạn vay tối đa **7 năm**.
+- **FR1.6:** Hệ thống tính lãi suất cá nhân hóa theo điểm tín dụng của từng khách hàng.
+- **FR1.7:** Hệ thống phê duyệt đánh giá theo quy tắc và chuyển phê duyệt theo phân quyền.
+- **FR1.8:** Hệ thống giải ngân khoản vay một lần sau khi phê duyệt.
+- **FR1.9:** Hệ thống tính lãi trên dư nợ.
+- **FR1.10:** Hệ thống cho phép khách hàng trả nợ theo kỳ hạn.
 
-### 2.2 Quản Lý Sản Phẩm Cho Vay
+### 2.2 Sản Phẩm Thấu Chi (Overdraft)
 
-#### 2.2.1 Tín Chấp (Unsecured Credit)
-- **FR2.1.1:** Hiển thị hạn mức tín dụng có sẵn dựa trên lịch sử tài chính
-- **FR2.1.2:** Cho phép người dùng vay theo lần
-- **FR2.1.3:** Xác định lãi suất dựa trên hồ sơ tín dụng
-- **FR2.1.4:** Hỗ trợ nhiều kỳ hạn (7 ngày, 30 ngày, 90 ngày, v.v.)
+- **FR2.1:** Hệ thống cho phép khách hàng đăng ký hạn mức thấu chi.
+- **FR2.2:** Hệ thống xác thực khách hàng là khách hàng hiện hữu và đang đi làm hưởng lương.
+- **FR2.3:** Hệ thống tích hợp điểm tín dụng từ các hệ thống Credit Scoring và CIC trước khi phê duyệt hạn mức.
+- **FR2.4:** Hệ thống tính hạn mức thấu chi tối đa **100 triệu VND** dựa trên lương và điểm tín dụng.
+- **FR2.5:** Hệ thống tính lãi suất cá nhân hóa theo điểm tín dụng.
+- **FR2.6:** Hệ thống phê duyệt đánh giá theo quy tắc và chuyển phê duyệt theo phân quyền.
+- **FR2.7:** Hệ thống kích hoạt hạn mức thấu chi sau khi phê duyệt.
+- **FR2.8:** Hệ thống cho phép tài khoản lương của khách hàng bị âm tối đa bằng hạn mức đã duyệt.
+- **FR2.9:** Hệ thống tính lãi chỉ trên số tiền thực tế sử dụng (số dư âm).
+- **FR2.10:** Hệ thống cho phép khách hàng trả nợ theo lịch.
 
-#### 2.2.2 Thấu Chi (Overdraft)
-- **FR2.2.1:** Cấp hạn mức thấu chi cho tài khoản
-- **FR2.2.2:** Cho phép vay khi số dư âm
-- **FR2.2.3:** Tính lãi và phí thấu chi tự động
-- **FR2.2.4:** Cảnh báo khi gần đến hạn mức
+### 2.3 Tích Hợp Điểm Tín Dụng (Credit Scoring & CIC)
 
-#### 2.2.3 Tích Hợp Dữ Liệu Bên Ngoài Xác Định Hạn Mức Tín Dụng
-- **FR2.3.1:** Tích hợp thông tin điểm tín dụng từ hệ thống Credit Rating có sẵn trong ngân hàng
-  - Lấy điểm tín dụng (credit score) từ nguồn dữ liệu ngân hàng
-  - Sử dụng điểm tín dụng làm cơ sở xác định hạn mức tín dụng cho người vay
-  - Cập nhật điểm tín dụng định kỳ (hàng tháng/hàng quý)
-  - Áp dụng rule tương ứng: Score cao → Hạn mức cao, Score thấp → Hạn mức thấp
+- **FR3.1:** Hệ thống lấy dữ liệu lương và lịch sử tín dụng từ ngân hàng lõi.
+- **FR3.2:** Hệ thống tích hợp điểm tín dụng từ các hệ thống **Credit Scoring** và **CIC**.
+- **FR3.3:** Hệ thống ánh xạ điểm số sang hạn mức và lãi suất.
+- **FR3.4:** Hệ thống chuyển kết quả chấm điểm sang hệ thống phê duyệt.
+- **FR3.5:** Hệ thống xác minh lương và kiểm tra lịch sử tín dụng.
+- **FR3.6:** Hệ thống thực hiện kiểm tra tỷ lệ nợ trên thu nhập (DTI); từ chối hoặc hạ hạn mức nếu DTI vượt ngưỡng.
 
-- **FR2.3.2:** Tích hợp thông tin lịch sử giao dịch từ tài khoản ngân hàng
-  - Lấy dữ liệu dòng tiền vào (Income/Thu nhập) từ lịch sử giao dịch
-  - Phân tích lịch sử thu nhập trung bình (3 tháng, 6 tháng)
-  - Sử dụng dữ liệu thu nhập làm cơ sở xác định hạn mức tín dụng
-  - Thực hiện kiểm tra Debt-to-Income Ratio (DTI): Hạn mức vay ≤ X% thu nhập
-  - Cảnh báo/từ chối vay nếu DTI vượt ngưỡng cho phép
+### 2.4 Lãi Suất Cá Nhân Hóa
 
-- **FR2.3.3:** Tính toán hạn mức tín dụng tổng hợp
-  - Kết hợp điểm tín dụng + lịch sử thu nhập để tính hạn mức
-  - Áp dụng trọng số: Credit Score (40%) + Income Analysis (60%)
-  - Hạn mức = Min(Credit Score Limit, Income-based Limit)
-  - Hạn mức tối đa được phê duyệt tự động
+- **FR4.1:** Hệ thống tính lãi suất từ điểm tín dụng của từng khách hàng (điểm càng cao → lãi suất càng thấp; điểm càng thấp → lãi suất càng cao).
+- **FR4.2:** Hệ thống hiển thị lãi suất cho khách hàng trước khi khách hàng đồng ý.
+- **FR4.3:** Hệ thống áp dụng lãi suất trên khoản vay/hạn mức.
+- **FR4.4:** Lãi suất được cố định tại thời điểm phê duyệt, không phải theo từng lần sử dụng.
+- **FR4.5:** Khi điểm số thay đổi khi xem xét lại, lãi suất có thể thay đổi cho các lần vay mới.
 
-### 2.3 Quá Trình Vay
+### 2.5 Quản Lý Danh Sách Trắng & Danh Sách Đen
 
-- **FR3.1:** Người dùng có thể nộp đơn vay trực tuyến
-- **FR3.2:** Hệ thống tự động kiểm tra điều kiện (tuổi, thu nhập, lịch sử tín dụng)
-- **FR3.3:** Phê duyệt/từ chối tự động hoặc thủ công
-- **FR3.4:** Hiển thị kết quả phê duyệt trong vòng vài phút
-- **FR3.5:** Hiển thị chi tiết khoản vay (lãi suất, thời hạn, tổng phải trả, lịch trả)
-- **FR3.6:** Ký hợp đồng điện tử
+- **FR5.1:** Hệ thống cho phép nhân viên vận hành/rủi ro có thẩm quyền thêm/sửa/xóa khách hàng trong danh sách trắng và danh sách đen.
+- **FR5.2:** Hệ thống kiểm tra danh sách trắng và danh sách đen ở đầu luồng đăng ký, **trước** bước chấm điểm tín dụng.
+- **FR5.3:** Khách hàng trùng danh sách đen → **từ chối** (bất kể điểm tín dụng).
+- **FR5.4:** Khách hàng trùng danh sách trắng → **ưu tiên xử lý** (không bỏ qua bước chấm điểm tín dụng).
+- **FR5.5:** Khách hàng không trùng danh sách nào → xử lý bình thường.
 
-### 2.4 Quản Lý Khoản Vay
+### 2.6 Quản Lý Khoản Vay (Lịch Trả Nợ, Nhắc Nợ, Xử Lý Trả Nợ)
 
-- **FR4.1:** Hiển thị danh sách tất cả khoản vay (đang vay, đã thanh toán)
-- **FR4.2:** Xem chi tiết từng khoản vay
-- **FR4.3:** Xem lịch thanh toán (kỳ hạn, số tiền, ngày đến hạn)
-- **FR4.4:** Thanh toán khoản vay (toàn bộ hoặc một phần)
-- **FR4.5:** Thanh toán sớm mà không bị phạt
-- **FR4.6:** Lịch sử giao dịch
+- **FR6.1:** Hệ thống tạo lịch trả nợ sau khi khoản vay/hạn mức được kích hoạt.
+- **FR6.2:** Hệ thống gửi nhắc nợ trước ngày đến hạn.
+- **FR6.3:** Hệ thống gửi nhắc nợ tăng cường khi khách hàng trễ hạn.
+- **FR6.4:** Hệ thống xử lý và hạch toán khoản thanh toán của khách hàng.
+- **FR6.5:** Hệ thống cập nhật lịch trả nợ và lịch sử thanh toán sau mỗi giao dịch.
+- **FR6.6:** Hệ thống xử lý thanh toán thất bại bằng cơ chế thử lại có tính chất **đảm bảo chỉ xử lý một lần (idempotency)**.
+- **FR6.7:** Hệ thống cho phép trả nợ trước hạn **không phạt** (theo yêu cầu).
 
-### 2.5 Thông Báo & Nhắc Nhở
+### 2.7 Hệ Thống Phê Duyệt (Theo Quy Tắc & Theo Phân Quyền)
 
-- **FR5.1:** Thông báo SMS/Push về ngày đến hạn thanh toán
-- **FR5.2:** Cảnh báo khi có khoản vay sắp quá hạn
-- **FR5.3:** Thông báo phê duyệt/từ chối khoản vay
-- **FR5.4:** Thông báo lãi suất mới hoặc chính sách thay đổi
+- **FR7.1:** Hệ thống quy tắc tự động đánh giá hồ sơ dựa trên các quy tắc nghiệp vụ sau bước chấm điểm tín dụng.
+- **FR7.2:** Quy tắc không thông qua → hệ thống **tự động từ chối**.
+- **FR7.3:** Quy tắc thông qua → hệ thống chuyển sang **phê duyệt theo phân quyền**.
+- **FR7.4:** Hệ thống định tuyến hồ sơ đến người phê duyệt có thẩm quyền dựa trên phân quyền của họ.
+- **FR7.5:** Người phê duyệt thiếu phân quyền → hệ thống **không cho phép phê duyệt**.
+- **FR7.6:** Hệ thống ghi nhận kết quả phê duyệt/từ chối và kích hoạt hoặc từ chối khoản vay/hạn mức.
+- **FR7.7:** Hệ thống áp dụng **kiểm soát kép** cho hạn mức cao.
+- **FR7.8:** Hệ thống ghi nhận trường hợp không có người phê duyệt có phân quyền → cần leo thang.
 
-### 2.6 Hỗ Trợ Khách Hàng
+### 2.8 Đề Xuất Nâng Hạn Mức Tự Động
 
-- **FR6.1:** Live chat/Support ticket
-- **FR6.2:** FAQ/Help center
-- **FR6.3:** Liên hệ qua số điện thoại hotline
-- **FR6.4:** Xem lịch sử hỗ trợ
+- **FR8.1:** Hệ thống phân tích lịch sử thanh toán của khách hàng.
+- **FR8.2:** Hệ thống tạo đề xuất nâng hạn mức chỉ khi khách hàng có lịch sử thanh toán đúng hạn ổn định.
+- **FR8.3:** Hệ thống hiển thị đề xuất nâng hạn mức cho khách hàng.
+- **FR8.4:** Khách hàng trễ hạn → hệ thống **không tạo đề xuất**.
+- **FR8.5:** Đề xuất là một **lời mời** (không tự động nâng hạn mức); khách hàng có thể chấp nhận hoặc từ chối.
+- **FR8.6:** Khi khách hàng chấp nhận, hệ thống áp dụng hạn mức mới.
 
 ---
 
@@ -89,124 +100,132 @@ Hệ thống Micro Lending là một ứng dụng di động cung cấp dịch v
 
 ### 3.1 Hiệu Suất
 
-- **NFR1.1:** Thời gian phản hồi API < 2 giây
-- **NFR1.2:** Trang đăng nhập tải trong < 3 giây
-- **NFR1.3:** Hệ thống xử lý ≥ 1000 đơn vay/giờ
+- **NFR1.1:** Thời gian phản hồi API < 2 giây.
+- **NFR1.2:** Tích hợp điểm tín dụng từ Credit Scoring/CIC hoàn tất trong thời gian chấp nhận được trên luồng đăng ký (đồng bộ).
+- **NFR1.3:** Hệ thống xử lý ≥ 1000 đơn vay/giờ.
 
 ### 3.2 Bảo Mật
 
-- **NFR2.1:** Mã hóa dữ liệu cá nhân (AES-256)
-- **NFR2.2:** Kết nối HTTPS/TLS 1.2 trở lên
-- **NFR2.3:** Xác thực hai yếu tố (2FA) tùy chọn
-- **NFR2.4:** Tuân thủ PCI DSS cho thanh toán
-- **NFR2.5:** Ngăn chặn tấn công brute force, SQL injection
-- **NFR2.6:** Audit log tất cả các giao dịch
+- **NFR2.1:** Mã hóa dữ liệu cá nhân (AES-256).
+- **NFR2.2:** Kết nối HTTPS/TLS 1.2 trở lên.
+- **NFR2.3:** Kiểm soát truy cập dựa trên phân quyền (RBAC) cho người phê duyệt.
+- **NFR2.4:** Audit log tất cả các giao dịch và hành động phê duyệt.
+- **NFR2.5:** Ngăn chặn tấn công brute force, SQL injection.
+- **NFR2.6:** Chỉ nhân viên có thẩm quyền mới được quản lý danh sách trắng & danh sách đen.
 
 ### 3.3 Tính Khả Dụng
 
-- **NFR3.1:** Uptime ≥ 99.5%
-- **NFR3.2:** Backup dữ liệu hàng ngày
-- **NFR3.3:** Disaster recovery plan
+- **NFR3.1:** Uptime ≥ 99.5%.
+- **NFR3.2:** Backup dữ liệu hàng ngày.
+- **NFR3.3:** Disaster recovery plan.
 
-### 3.4 Khả Năng Tương Thích
+### 3.4 Độ Tin Cậy & Toàn Vẹn Dữ Liệu
 
-- **NFR4.1:** Hỗ trợ iOS 12+
-- **NFR4.2:** Hỗ trợ Android 7+
-- **NFR4.3:** Responsive design
+- **NFR4.1:** Xử lý thanh toán phải đảm bảo **idempotency** (chỉ xử lý một lần).
+- **NFR4.2:** Độ chính xác tính toán lãi suất và hạn mức: ≤ ±0.01 VND.
+- **NFR4.3:** Hệ thống Credit Scoring/CIC ngừng hoạt động → **đóng cửa an toàn** (không thể tiếp tục hồ sơ).
 
-### 3.5 Khả Năng Mở Rộng
+### 3.5 Tuân Thủ Pháp Lý
 
-- **NFR5.1:** Kiến trúc microservices
-- **NFR5.2:** Có thể mở rộng theo chiều ngang
-- **NFR5.3:** Hỗ trợ ≥ 100,000 người dùng đồng thời
-
-### 3.6 Tuân Thủ Pháp Lý
-
-- **NFR6.1:** Tuân thủ luật ngân hàng và tài chính
-- **NFR6.2:** GDPR compliance (nếu có người dùng EU)
-- **NFR6.3:** Bảo vệ dữ liệu cá nhân theo pháp luật Việt Nam
+- **NFR5.1:** Tuân thủ luật ngân hàng và tài chính Việt Nam.
+- **NFR5.2:** Bảo vệ dữ liệu cá nhân theo pháp luật Việt Nam.
 
 ---
 
 ## 4. Các Tình Huống Sử Dụng (Use Cases)
 
-### UC1: Khách hàng mới đăng ký
-1. Người dùng tải app
-2. Đăng ký với số điện thoại
-3. Xác minh OTP
-4. Cập nhật thông tin cá nhân
-5. Upload CMND/CCCD
-6. Xác thực khuôn mặt
-7. Thêm tài khoản ngân hàng
-8. Hoàn thành KYC
+### UC1: Khách hàng đăng ký khoản vay tín chấp
+1. Khách hàng đăng ký khoản vay tín chấp.
+2. Hệ thống xác thực khách hàng là khách hàng hiện hữu và đang đi làm hưởng lương.
+3. Hệ thống kiểm tra danh sách trắng & danh sách đen (cổng chặn).
+4. Hệ thống tích hợp điểm tín dụng từ Credit Scoring và CIC.
+5. Hệ thống tính hạn mức (tối đa 100 triệu VND), thời hạn (tối đa 7 năm) và lãi suất cá nhân hóa.
+6. Hệ thống phê duyệt theo quy tắc.
+7. Hệ thống phê duyệt theo phân quyền.
+8. Khoản vay được giải ngân.
 
-### UC2: Khách hàng vay tiền
-1. Đăng nhập
-2. Xem hạn mức tín dụng
-3. Chọn khoản vay (loại, số tiền, kỳ hạn)
-4. Xem chi tiết lãi suất
-5. Nộp đơn vay
-6. Chờ phê duyệt
-7. Ký hợp đồng điện tử
-8. Tiền được chuyển vào tài khoản
+### UC2: Khách hàng đăng ký hạn mức thấu chi
+1. Khách hàng đăng ký hạn mức thấu chi.
+2. Hệ thống xác thực khách hàng là khách hàng hiện hữu và đang đi làm hưởng lương.
+3. Hệ thống kiểm tra danh sách trắng & danh sách đen (cổng chặn).
+4. Hệ thống tích hợp điểm tín dụng từ Credit Scoring và CIC.
+5. Hệ thống tính hạn mức (tối đa 100 triệu VND) và lãi suất cá nhân hóa.
+6. Hệ thống phê duyệt theo quy tắc.
+7. Hệ thống phê duyệt theo phân quyền.
+8. Hạn mức được kích hoạt.
+9. Khách hàng sử dụng khi số dư âm; lãi tính trên số tiền thực tế sử dụng.
 
-### UC3: Khách hàng thanh toán
-1. Đăng nhập
-2. Xem danh sách khoản vay
-3. Chọn khoản vay
-4. Xem lịch thanh toán
-5. Thực hiện thanh toán (toàn bộ/một phần)
-6. Xác nhận giao dịch
-7. Nhận biên lai
+### UC3: Khách hàng trả nợ
+1. Khoản vay/hạn mức được kích hoạt.
+2. Hệ thống tạo lịch trả nợ.
+3. Hệ thống gửi nhắc nợ trước ngày đến hạn.
+4. Khách hàng thực hiện thanh toán.
+5. Hệ thống xử lý và hạch toán khoản thanh toán (idempotency).
+6. Hệ thống cập nhật lịch và lịch sử.
+
+### UC4: Khách hàng nhận đề xuất nâng hạn mức
+1. Khách hàng thanh toán đúng hạn ổn định.
+2. Hệ thống tạo đề xuất nâng hạn mức.
+3. Khách hàng nhìn thấy ưu đãi.
+4. Khách hàng chấp nhận hoặc từ chối.
+5. Nếu chấp nhận, hạn mức mới được áp dụng.
 
 ---
 
 ## 5. Ràng Buộc & Giả Định
 
 ### 5.1 Ràng Buộc
-- Người dùng phải ≥ 18 tuổi
-- Có thu nhập ổn định
-- Có CMND/CCCD hợp lệ
-- Có tài khoản ngân hàng
+- Khách hàng phải là **khách hàng hiện hữu** của ngân hàng.
+- Khách hàng phải **đang đi làm hưởng lương**.
+- Hạn mức tối đa: **100 triệu VND** (cả tín chấp và thấu chi).
+- Thời hạn tối đa: **7 năm** (chỉ tín chấp).
+- Lãi suất được cá nhân hóa theo điểm tín dụng.
+- Phê duyệt yêu cầu **cả** quy tắc thông qua lẫn người phê duyệt có thẩm quyền.
 
 ### 5.2 Giả Định
-- Lãi suất không thay đổi trong quá trình vay (fixed rate)
-- Tính lãi theo hàng ngày (simple interest)
-- Không hỗ trợ trả góp bắt buộc
+- Khách hàng đã được xác định danh tính (không có KYC trong phạm vi).
+- Việc trả nợ được xử lý qua chính tài khoản ngân hàng nội bộ (không có cổng thanh toán bên ngoài).
+- Trả nợ trước hạn không bị phạt.
+- Prototype chỉ hỗ trợ tiếng Việt.
 
 ---
 
 ## 6. Mô Hình Dữ Liệu
 
 ### Entities chính:
-- **User:** ID, Phone, Email, Password, Name, DOB, Address, KYC Status
-- **Account:** User ID, Balance, Credit Limit, Status
-- **Loan:** ID, User ID, Type, Amount, Interest Rate, Term, Start Date, End Date, Status
-- **Transaction:** ID, Loan ID, Amount, Date, Type (Disbursement/Payment)
-- **Schedule:** ID, Loan ID, Due Date, Amount, Status
+- **Customer:** ID, Name, Salary, Employment Status, Credit Score, Blacklist Flag, Whitelist Flag
+- **CreditScore:** Customer ID, Score, Source (Credit Scoring/CIC), Calculated At
+- **Loan (Tín chấp):** ID, Customer ID, Amount, Interest Rate, Term, Start Date, End Date, Status
+- **OverdraftLimit (Thấu chi):** ID, Customer ID, Limit Amount, Interest Rate, Status
+- **RepaymentSchedule:** ID, Loan/Overdraft ID, Due Date, Amount, Status
+- **Payment:** ID, Schedule ID, Amount, Date, Status
+- **Approval:** ID, Application ID, Rule Result, Approver, Authority Level, Decision, Timestamp
+- **LimitIncreaseProposal:** ID, Customer ID, Proposed Limit, Status, Created At
 
 ---
 
 ## 7. Tiêu Chí Chấp Nhận (Acceptance Criteria)
 
-- [ ] Tất cả FR được implement và test
-- [ ] NFR được đo lường và đạt yêu cầu
-- [ ] Không có security vulnerabilities
-- [ ] UAT pass từ product owner
-- [ ] Documentation hoàn chỉnh
-- [ ] Production deployment success
+- [ ] Tất cả FR được implement và test.
+- [ ] NFR được đo lường và đạt yêu cầu.
+- [ ] Không có security vulnerabilities.
+- [ ] UAT pass từ product owner.
+- [ ] Documentation hoàn chỉnh.
+- [ ] Production deployment success.
 
 ---
 
 ## 8. Phụ Lục
 
 ### 8.1 Thuật ngữ
-- **KYC:** Know Your Customer - Xác thực định danh
-- **Tín chấp:** Unsecured credit - cho vay không đảm bảo
-- **Thấu chi:** Overdraft - vay khi tài khoản âm
-- **OTP:** One-Time Password - mật khẩu một lần
+- **Tín chấp (Unsecured Loan):** Khoản vay không tài sản đảm bảo.
+- **Thấu chi (Overdraft):** Hạn mức tín dụng xoay vòng gắn với tài khoản lương, cho phép số dư âm.
+- **Credit Scoring:** Hệ thống chấm điểm tín dụng.
+- **CIC:** Trung tâm Thông tin Tín dụng (Credit Information Center).
+- **DTI:** Debt-to-Income Ratio - Tỷ lệ nợ trên thu nhập.
+- **Idempotency:** Tính chất đảm bảo chỉ xử lý một lần.
 
 ### 8.2 Tài Liệu Tham Khảo
+- Domain.md - Mô tả miền Micro Lending
 - Luật ngân hàng Việt Nam
-- PCI DSS Standard
-- Mobile App Development Best Practices
+- Các chuẩn bảo mật và phát triển phần mềm

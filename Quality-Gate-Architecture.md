@@ -2,7 +2,7 @@
 
 ## 1. Tổng Quan
 
-Quality Gate Architecture định nghĩa các tiêu chí chất lượng kiến trúc, nguyên tắc thiết kế, và tiêu chuẩn kỹ thuật cho hệ thống Micro Lending. Đảm bảo hệ thống có khả năng mở rộng, bảo trì, độ tin cậy, và tính bảo mật cao.
+Quality Gate Architecture định nghĩa các tiêu chí chất lượng kiến trúc, nguyên tắc thiết kế, và tiêu chuẩn kỹ thuật cho hệ thống Micro Lending. Hệ thống cung cấp hai sản phẩm cho khách hàng cá nhân **đang đi làm hưởng lương** và **là khách hàng hiện hữu của ngân hàng**: **Tín chấp (Unsecured Loan)** và **Thấu chi (Overdraft)**. Đảm bảo hệ thống có khả năng mở rộng, bảo trì, độ tin cậy, và tính bảo mật cao.
 
 ---
 
@@ -12,6 +12,7 @@ Quality Gate Architecture định nghĩa các tiêu chí chất lượng kiến 
 
 | Nguyên tắc | Mô tả | Validation |
 |-----------|------|-----------|
+| **Bounded Context** | Một bối cảnh có giới hạn duy nhất với hai sản phẩm dùng chung dịch vụ nội bộ | Context/container diagrams |
 | **Microservices** | Chia nhỏ thành các service độc lập | Mỗi service có DB riêng |
 | **Scalability** | Hệ thống có thể scale theo chiều ngang | Load balancer, auto-scaling |
 | **Resilience** | Fault tolerance, circuit breaker pattern | Retry, timeout, fallback |
@@ -44,15 +45,15 @@ Quality Gate Architecture định nghĩa các tiêu chí chất lượng kiến 
 └────────┬────────────────────────────────────────────────┬───┘
          │                                                │
     ┌────▼──────────┐  ┌──────────────┐  ┌─────────────┐ │
-    │   Auth        │  │  Loan        │  │  Payment    │ │
-    │   Service     │  │  Service     │  │  Service    │ │
-    │   (JWT)       │  │  (Scoring)   │  │  (Payment   │ │
-    │               │  │  (Approval)  │  │   Gateway)  │ │
+    │  Application  │  │  Credit      │  │  Approval   │ │
+    │  Service      │  │  Scoring     │  │  Service    │ │
+    │  (Loan/OD)    │  │  Service     │  │  (Rules +   │ │
+    │               │  │  (Integration)│  │   Authority)│ │
     └────┬──────────┘  └──────┬───────┘  └──────┬──────┘ │
          │                    │                 │        │
     ┌────▼──────────┐  ┌──────▼───────┐  ┌─────▼──────┐ │
-    │  Auth DB      │  │  Loan DB     │  │ Payment DB │ │
-    │  (PostgreSQL) │  │ (PostgreSQL)  │  │(PostgreSQL)│ │
+    │  App DB       │  │  Credit DB   │  │ Approval DB│ │
+    │  (PostgreSQL) │  │ (PostgreSQL) │  │(PostgreSQL)│ │
     └───────────────┘  └──────────────┘  └────────────┘ │
          │                                                │
     ┌────▼──────────────────────────────────────────────┐│
@@ -61,19 +62,21 @@ Quality Gate Architecture định nghĩa các tiêu chí chất lượng kiến 
     └────┬──────────────────────────────────────────────┘│
          │                                                │
     ┌────▼──────────┐  ┌──────────────┐  ┌─────────────┐ │
-    │ Notification  │  │  Analytics   │  │  Admin      │ │
-    │ Service       │  │  Service     │  │  Service    │ │
+    │ Loan          │  │ White/Black  │  │ Notification│ │
+    │ Management    │  │ List Service │  │ Service     │ │
+    │ Service       │  │              │  │             │ │
     └───────────────┘  └──────────────┘  └─────────────┘ │
          │                                                │
     ┌────▼──────────────────────────────────────────────┐│
     │     Cache Layer (Redis / Memcached)               ││
-    │     (Session, Credit Score Cache, Rate Limits)    ││
+    │     (Credit Score Cache, Rate Limits)             ││
     └─────────────────────────────────────────────────────┘
 
 External Integrations:
 ┌────────────────┐ ┌──────────────┐ ┌─────────────────┐
-│ Bank API       │ │ KYC Provider │ │ Payment Gateway │
-│ (Credit Score) │ │ (Face Recog) │ │ (Stripe/PayPal) │
+│ Core Banking   │ │ Credit       │ │ CIC             │
+│ (Ledger,       │ │ Scoring      │ │ (Credit Info    │
+│  Salary Data)  │ │ System       │ │  Center)        │
 └────────────────┘ └──────────────┘ └─────────────────┘
 ```
 
@@ -83,148 +86,176 @@ External Integrations:
 
 ### 4.1 Service Separation
 
-#### Service 1: Auth Service
+#### Service 1: Application Service (Loan/Overdraft)
 **Responsibility:**
-- User registration, login, logout
-- Password management
-- JWT token generation/validation
-- 2FA (SMS/Email)
+- Đăng ký khoản vay tín chấp & hạn mức thấu chi
+- Xác thực khách hàng hiện hữu & hưởng lương
+- Tính hạn mức (tối đa 100 triệu VND) và thời hạn (tối đa 7 năm)
+- Tính lãi suất cá nhân hóa
+- Giải ngân & kích hoạt hạn mức
 
 **APIs:**
 ```
-POST   /auth/register
-POST   /auth/login
-POST   /auth/logout
-POST   /auth/refresh-token
-POST   /auth/2fa/send
-POST   /auth/2fa/verify
-PUT    /auth/password/change
-```
-
-**Database:**
-```
-- users (id, phone, email, password_hash, ...)
-- sessions (id, user_id, token, expires_at, ...)
-- audit_logs (id, user_id, action, timestamp, ...)
-```
-
-**Quality Gates:**
-- Code coverage: ≥ 95%
-- Response time: < 500ms
-- No plaintext passwords
-- JWT validation every request
-
----
-
-#### Service 2: User/KYC Service
-**Responsibility:**
-- User profile management
-- KYC verification
-- Document storage
-- Bank account management
-
-**APIs:**
-```
-GET    /users/:id
-PUT    /users/:id
-POST   /kyc/verify
-GET    /kyc/status
-POST   /bank-accounts
-GET    /bank-accounts
-DELETE /bank-accounts/:id
-```
-
-**Database:**
-```
-- user_profiles (id, kyc_status, verified_at, ...)
-- kyc_documents (id, user_id, type, url, ...)
-- bank_accounts (id, user_id, account_number, ...)
-```
-
-**External Integration:**
-- KYC provider API (Face recognition, CMND validation)
-- Bank API (Account verification)
-
-**Quality Gates:**
-- KYC verification success rate > 95%
-- Document storage encrypted
-- PII data anonymized in logs
-
----
-
-#### Service 3: Loan Service
-**Responsibility:**
-- Loan application processing
-- Credit scoring
-- Loan approval/rejection
-- Loan management
-
-**APIs:**
-```
-POST   /loans/apply
-GET    /loans/:id
-GET    /loans/user/:user_id
-PUT    /loans/:id/approve
-PUT    /loans/:id/reject
-GET    /loans/:id/schedule
+POST   /applications/apply
+GET    /applications/:id
+GET    /applications/customer/:customer_id
 POST   /loans/:id/disburse
+POST   /overdrafts/:id/activate
 ```
 
 **Database:**
 ```
-- loans (id, user_id, type, amount, rate, ...)
-- loan_schedules (id, loan_id, due_date, amount, ...)
-- credit_scores (user_id, score, calculated_at, ...)
+- applications (id, customer_id, type, amount, term, status, ...)
+- loans (id, application_id, amount, rate, term, start_date, end_date, ...)
+- overdraft_limits (id, application_id, limit_amount, rate, status, ...)
 ```
 
 **External Integration:**
-- Bank Credit Rating API (Score lookup)
-- Transaction history API (Income analysis)
+- Core Banking API (Xác thực khách hàng, lương, hạch toán)
+- Credit Scoring Service (Điểm tín dụng)
+
+**Quality Gates:**
+- Code coverage: ≥ 90%
+- Response time: < 500ms
+- Hạn mức tính toán chính xác: ≤ ±0.01 VND
+- Xác thực khách hàng trước khi xử lý
+
+---
+
+#### Service 2: Credit Scoring Service
+**Responsibility:**
+- Tích hợp điểm tín dụng từ Credit Scoring và CIC
+- Lấy dữ liệu lương và lịch sử tín dụng từ ngân hàng lõi
+- Ánh xạ điểm số sang hạn mức và lãi suất
+- Kiểm tra DTI (Debt-to-Income Ratio)
+
+**APIs:**
+```
+POST   /credit-score/calculate
+GET    /credit-score/:customer_id
+POST   /credit-score/refresh
+```
+
+**Database:**
+```
+- credit_scores (id, customer_id, score, source, calculated_at, ...)
+- credit_score_history (id, customer_id, score, calculated_at, ...)
+```
+
+**External Integration:**
+- Credit Scoring System API (Điểm tín dụng)
+- CIC API (Lịch sử tín dụng)
+- Core Banking API (Dữ liệu lương, giao dịch)
 
 **Quality Gates:**
 - Credit scoring accuracy: backtesting > 85%
-- Approval/rejection rate: business-defined
-- Calculation precision: ≤ ±0.01 VND
+- Fail-closed khi Credit Scoring/CIC down
+- Độ chính xác tính toán: ≤ ±0.01 VND
+- Tích hợp đồng bộ trên luồng đăng ký
 
 ---
 
-#### Service 4: Payment Service
+#### Service 3: Approval Service
 **Responsibility:**
-- Payment processing
-- Transaction management
-- Payment reconciliation
-- Refund handling
+- Đánh giá theo quy tắc (rule-based)
+- Định tuyến phê duyệt theo phân quyền
+- Kiểm tra phân quyền người phê duyệt
+- Ghi nhận kết quả phê duyệt/từ chối
+- Kiểm soát kép cho hạn mức cao
 
 **APIs:**
 ```
-POST   /transactions/payment
-GET    /transactions/:id
-GET    /transactions/user/:user_id
-POST   /transactions/:id/refund
-PUT    /transactions/:id/reconcile
+POST   /approvals/evaluate
+POST   /approvals/:id/approve
+POST   /approvals/:id/reject
+GET    /approvals/:id
+GET    /approvals/queue/:approver_id
 ```
 
 **Database:**
 ```
-- transactions (id, loan_id, amount, status, ...)
-- payment_methods (id, user_id, type, ...)
-- reconciliation_logs (id, transaction_id, ...)
+- approvals (id, application_id, rule_result, approver, authority_level, decision, timestamp, ...)
+- approval_rules (id, rule_name, condition, action, ...)
+- approver_authority (id, approver_id, authority_level, ...)
 ```
 
-**External Integration:**
-- Payment gateway (Stripe, PayPal)
-- Bank transfer API
-- Webhook handling
-
 **Quality Gates:**
-- PCI DSS compliance ✓
-- Payment success rate: ≥ 99.9%
-- Reconciliation accuracy: 100%
-- No sensitive data in logs
+- Rule evaluation accuracy: 100%
+- RBAC enforcement: 100%
+- Audit log tất cả hành động phê duyệt
+- Kiểm soát kép cho hạn mức cao
 
 ---
 
-#### Service 5: Notification Service
+#### Service 4: White/Black List Service
+**Responsibility:**
+- Quản lý danh sách trắng & danh sách đen
+- Kiểm tra danh sách khi đăng ký (cổng chặn)
+- Từ chối khách hàng trong danh sách đen
+- Ưu tiên khách hàng trong danh sách trắng
+
+**APIs:**
+```
+POST   /lists/blacklist
+POST   /lists/whitelist
+DELETE /lists/blacklist/:customer_id
+DELETE /lists/whitelist/:customer_id
+GET    /lists/check/:customer_id
+```
+
+**Database:**
+```
+- blacklist (id, customer_id, reason, added_by, added_at, ...)
+- whitelist (id, customer_id, reason, added_by, added_at, ...)
+```
+
+**Quality Gates:**
+- Kiểm tra danh sách trước bước chấm điểm tín dụng
+- Danh sách đen luôn từ chối (bất kể điểm tín dụng)
+- Danh sách trắng không bỏ qua bước chấm điểm
+- Chỉ nhân viên có thẩm quyền mới quản lý danh sách
+
+---
+
+#### Service 5: Loan Management Service
+**Responsibility:**
+- Tạo lịch trả nợ
+- Gửi nhắc nợ (trước ngày đến hạn, tăng cường khi trễ hạn)
+- Xử lý & hạch toán thanh toán (idempotency)
+- Cập nhật lịch trả nợ và lịch sử thanh toán
+- Đề xuất nâng hạn mức tự động
+
+**APIs:**
+```
+POST   /schedules/create
+GET    /schedules/:loan_id
+POST   /payments/process
+GET    /payments/:loan_id
+POST   /limit-increase/propose
+GET    /limit-increase/:customer_id
+```
+
+**Database:**
+```
+- repayment_schedules (id, loan_id, due_date, amount, status, ...)
+- payments (id, schedule_id, amount, date, status, ...)
+- payment_history (id, loan_id, amount, date, type, ...)
+- limit_increase_proposals (id, customer_id, proposed_limit, status, ...)
+```
+
+**External Integration:**
+- Core Banking API (Hạch toán thanh toán)
+- Notification Service (Nhắc nợ)
+
+**Quality Gates:**
+- Idempotency: chỉ xử lý một lần
+- Độ chính xác tính toán: ≤ ±0.01 VND
+- Nhắc nợ trước ngày đến hạn
+- Trả nợ trước hạn không phạt
+
+---
+
+#### Service 6: Notification Service
 **Responsibility:**
 - SMS notifications
 - Push notifications
@@ -257,53 +288,23 @@ PUT    /notifications/:id/status
 
 ---
 
-#### Service 6: Admin Service
-**Responsibility:**
-- Admin dashboard
-- User management
-- Loan review/override
-- Reporting
-
-**APIs:**
-```
-GET    /admin/dashboard
-GET    /admin/users
-PUT    /admin/users/:id
-GET    /admin/loans
-PUT    /admin/loans/:id
-GET    /admin/reports
-```
-
-**Database:**
-```
-- admin_actions (id, admin_id, action, resource_id, ...)
-- reports (id, type, data, generated_at, ...)
-```
-
-**Quality Gates:**
-- Role-based access control (RBAC)
-- All actions logged
-- No direct database access
-
----
-
 ### 4.2 Service Communication Patterns
 
 #### Synchronous: REST/gRPC
 ```
-Loan Service → User Service
-  POST /users/1/credit-score
-  Response: { credit_score: 750, ... }
+Application Service → Credit Scoring Service
+  POST /credit-score/calculate
+  Response: { credit_score: 750, limit: 50000000, rate: 0.015, ... }
 ```
 
 **When to use:**
 - Request-response pattern
-- Real-time data needed
+- Real-time data needed (tích hợp điểm tín dụng đồng bộ)
 - Few seconds latency acceptable
 
 #### Asynchronous: Message Queue (Kafka/RabbitMQ)
 ```
-Loan Service publishes: "LoanApproved" event
+Loan Management Service publishes: "PaymentProcessed" event
   → Message Queue
     → Notification Service: Send SMS
     → Analytics Service: Log event
@@ -333,19 +334,19 @@ Payment Service publishes payment transaction
 | **Normalization** | Tránh redundancy | 3NF design |
 | **Atomicity** | Transaction ACID compliance | Primary key, FK constraints |
 | **Indexing** | Performance optimization | Index on frequently queried columns |
-| **Sharding** | Horizontal scaling | User ID based sharding |
+| **Sharding** | Horizontal scaling | Customer ID based sharding |
 | **Read Replicas** | High availability | Master-slave replication |
 | **Backup** | Data recovery | Daily automated backup |
 
 ### 5.2 Database per Service
 
 ```
-Auth Service       → auth_db (PostgreSQL)
-User/KYC Service   → user_db (PostgreSQL)
-Loan Service       → loan_db (PostgreSQL)
-Payment Service    → payment_db (PostgreSQL)
-Notification Svc   → notification_db (PostgreSQL)
-Analytics Service  → analytics_db (PostgreSQL)
+Application Service     → app_db (PostgreSQL)
+Credit Scoring Service  → credit_db (PostgreSQL)
+Approval Service        → approval_db (PostgreSQL)
+White/Black List Svc    → list_db (PostgreSQL)
+Loan Management Svc     → loan_db (PostgreSQL)
+Notification Service    → notification_db (PostgreSQL)
 ```
 
 **Why separate databases:**
@@ -370,14 +371,15 @@ Analytics Service  → analytics_db (PostgreSQL)
     │   (Redis)      │
     │                │
     │ Keys:          │
-    │ - user:1:score │
+    │ - customer:1:score │
     │ - loan:123     │
-    │ - session:xyz  │
+    │ - blacklist:1  │
+    │ - whitelist:1  │
     │                │
     │ TTL:           │
     │ - score: 1 day │
-    │ - session: 1h  │
-    │ - rate:limit:5m│
+    │ - blacklist: 1h│
+    │ - whitelist: 1h│
     └────────────────┘
           │
     ┌─────▼──────────┐
@@ -400,19 +402,20 @@ Analytics Service  → analytics_db (PostgreSQL)
 ```
 Method   Endpoint                    Purpose
 ------   --------                    -------
-GET      /loans                      List loans
-POST     /loans                      Create loan
-GET      /loans/:id                  Get loan details
-PUT      /loans/:id                  Update loan
-DELETE   /loans/:id                  Delete loan
+GET      /applications               List applications
+POST     /applications               Create application
+GET      /applications/:id           Get application details
+PUT      /applications/:id           Update application
+POST     /approvals/:id/approve      Approve application
+POST     /approvals/:id/reject       Reject application
 ```
 
 ### 6.2 API Versioning
 
 ```
-/api/v1/loans    (Current stable)
-/api/v2/loans    (New features)
-/api/deprecated/loans (Legacy)
+/api/v1/applications    (Current stable)
+/api/v2/applications    (New features)
+/api/deprecated/applications (Legacy)
 ```
 
 **Deprecation Policy:**
@@ -426,8 +429,9 @@ DELETE   /loans/:id                  Delete loan
 {
   "status": "success",
   "data": {
-    "id": "loan_123",
-    "amount": 5000000,
+    "id": "app_123",
+    "type": "unsecured_loan",
+    "amount": 50000000,
     "status": "approved"
   },
   "meta": {
@@ -443,11 +447,10 @@ DELETE   /loans/:id                  Delete loan
 {
   "status": "error",
   "error": {
-    "code": "INVALID_LOAN_AMOUNT",
-    "message": "Loan amount exceeds credit limit",
+    "code": "BLACKLISTED_CUSTOMER",
+    "message": "Customer is in the blacklist",
     "details": {
-      "max_allowed": 20000000,
-      "requested": 30000000
+      "customer_id": "cust_123"
     }
   }
 }
@@ -469,8 +472,7 @@ Layer 1: API Gateway
 Layer 2: Authentication
   ├─ JWT tokens
   ├─ Token refresh
-  ├─ Device fingerprint
-  └─ 2FA
+  └─ Device fingerprint
 
 Layer 3: Authorization
   ├─ Role-based access (RBAC)
@@ -491,36 +493,15 @@ Layer 5: Audit & Monitoring
   └─ Regular audit reviews
 ```
 
-### 7.2 Authentication Flow
+### 7.2 Authorization Matrix
 
 ```
-Client → POST /auth/login
-  (username, password)
-  ↓
-Server → Validate credentials
-  ↓
-Server → Generate JWT
-  (payload: user_id, roles, exp)
-  ↓
-Client → Store JWT in secure storage
-  ↓
-Client → Include JWT in Authorization header
-  (Authorization: Bearer <token>)
-  ↓
-Server → Validate JWT on each request
-  ↓
-Server → Return resource/403 Forbidden
-```
-
-### 7.3 Authorization Matrix
-
-```
-Role     | View My Loans | Approve | Disburse | View Reports
----------|---------------|---------|----------|---------------
-User     | ✓             | ✗       | ✗        | ✗
-CS (CS) | ✓ others      | ✓       | ✗        | ✗
-Ops      | ✓ others      | ✗       | ✓        | ✗
-Admin    | ✓ all         | ✓       | ✓        | ✓
+Role     | View Applications | Approve | Manage Lists | View Reports
+---------|-------------------|---------|--------------|---------------
+Customer | ✓ (own)           | ✗       | ✗            | ✗
+CS       | ✓ others          | ✓       | ✗            | ✗
+Ops      | ✓ others          | ✗       | ✓            | ✗
+Admin    | ✓ all             | ✓       | ✓            | ✓
 ```
 
 ---
@@ -538,7 +519,7 @@ Admin    | ✓ all         | ✓       | ✓        | ✓
     ┌──────────┼──────────┐
     ↓          ↓          ↓
 ┌────────┐ ┌────────┐ ┌────────┐
-│ Loan   │ │ Loan   │ │ Loan   │
+│ App    │ │ App    │ │ App    │
 │ Svc #1 │ │ Svc #2 │ │ Svc #3 │
 └────┬───┘ └────┬───┘ └────┬───┘
      └──────────┼──────────┘
@@ -564,12 +545,12 @@ Admin    | ✓ all         | ✓       | ✓        | ✓
 **Horizontal Scaling (Sharding):**
 ```
 Range Sharding:
-  User 1-1M   → DB Shard 1
-  User 1M-2M  → DB Shard 2
-  User 2M-3M  → DB Shard 3
+  Customer 1-1M   → DB Shard 1
+  Customer 1M-2M  → DB Shard 2
+  Customer 2M-3M  → DB Shard 3
 
 Hash Sharding:
-  user_id % 3 → DB Shard (user_id % 3)
+  customer_id % 3 → DB Shard (customer_id % 3)
 ```
 
 ### 8.3 Read Replicas
@@ -627,17 +608,17 @@ function callWithRetry(fn, maxRetries = 3, delay = 1000) {
 | Operation | Timeout | Retry |
 |-----------|---------|-------|
 | Database query | 5s | 3 |
-| External API | 10s | 2 |
-| File upload | 30s | 1 |
-| Payment gateway | 15s | 2 |
+| Credit Scoring API | 10s | 2 |
+| CIC API | 10s | 2 |
+| Core Banking API | 10s | 2 |
 
 ### 9.4 Graceful Degradation
 
 ```
-Scenario: Payment gateway down
-  ├─ Can't process new payments
-  ├─ ✓ Still allow loan applications
-  ├─ ✓ Queue payment for later
+Scenario: Credit Scoring/CIC down
+  ├─ Can't process new applications (fail-closed)
+  ├─ ✓ Still allow existing loan management
+  ├─ ✓ Queue applications for later
   ├─ ✓ Notify user
   └─ ✓ Alert operations team
 ```
@@ -656,6 +637,8 @@ Scenario: Payment gateway down
 - CPU/Memory usage
 - Database connections
 - Cache hit rate
+- Credit scoring success rate
+- Approval rate
 ```
 
 **2. Logging (Detailed events)**
@@ -663,19 +646,20 @@ Scenario: Payment gateway down
 {
   "timestamp": "2024-08-13T10:30:00Z",
   "level": "INFO",
-  "service": "loan-service",
-  "message": "Loan application submitted",
-  "user_id": "user_123",
-  "loan_id": "loan_456",
+  "service": "approval-service",
+  "message": "Application approved",
+  "customer_id": "cust_123",
+  "application_id": "app_456",
+  "approver": "user_789",
   "request_id": "req_xyz"
 }
 ```
 
 **3. Tracing (Request flow)**
 ```
-Request → Auth Service → User Service → Loan Service → Payment Service
-  │         (100ms)        (50ms)         (200ms)        (150ms)
-  └─────────────────────── Total: 500ms
+Request → Application Service → Credit Scoring Service → Approval Service
+  │         (100ms)                (200ms)                (150ms)
+  └─────────────────────── Total: 450ms
 ```
 
 ### 10.2 Monitoring Stack
@@ -702,7 +686,8 @@ PagerDuty (Alerting)
 | High Response Time | p99 > 3s | Investigate |
 | DB Connection Pool | > 90% | Scale DB |
 | Disk Space | < 10% | Alert ops |
-| Loan Approval Failure | > 5% | Review config |
+| Credit Scoring Failure | > 5% | Review config |
+| Approval Failure | > 5% | Review config |
 
 ---
 
@@ -732,20 +717,20 @@ CMD ["python", "main.py"]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: loan-service
+  name: application-service
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: loan-service
+      app: application-service
   template:
     metadata:
       labels:
-        app: loan-service
+        app: application-service
     spec:
       containers:
-      - name: loan-service
-        image: loan-service:v1.0.0
+      - name: application-service
+        image: application-service:v1.0.0
         ports:
         - containerPort: 8000
         resources:
@@ -891,6 +876,7 @@ Database:      PostgreSQL (ACID, transaction support)
 Cache:         Redis (session, rate limiting, credit score)
 Message Queue: Kafka (event streaming, async processing)
 Search:        Elasticsearch (analytics, reporting)
+Rule Engine:   Drools / Python rules lib
 ```
 
 ### Frontend
@@ -918,11 +904,11 @@ Tracing:           Jaeger / Zipkin
 
 ### 16.1 Architecture Compliance
 
-- [ ] **PCI DSS** - Payment data security
 - [ ] **GDPR** - Data protection
 - [ ] **SOC 2** - Security & availability
 - [ ] **OWASP Top 10** - Security vulnerabilities
 - [ ] **12-Factor App** - Application design
+- [ ] **Luật ngân hàng Việt Nam** - Tuân thủ pháp lý
 
 ### 16.2 Code Quality Standards
 
@@ -936,7 +922,7 @@ Tracing:           Jaeger / Zipkin
 
 ## 17. Architecture Evolution
 
-### Phase 1 (MVP - Months 0-3)
+### Phase 1 (MVP - Months 0-4)
 ```
 Monolithic architecture with:
 - Single database
@@ -944,11 +930,11 @@ Monolithic architecture with:
 - Basic monitoring
 ```
 
-### Phase 2 (Enhancement - Months 3-6)
+### Phase 2 (Enhancement - Months 4-6)
 ```
 Start microservices migration:
-- Auth Service → Separate
-- Loan Service → Separate
+- Credit Scoring Service → Separate
+- Approval Service → Separate
 - Async messaging for notifications
 ```
 
@@ -1011,3 +997,42 @@ Use Kafka for event streaming and async processing.
 
 ---
 
+### ADR-004: Credit Scoring Integration (Fail-Closed)
+**Status:** Accepted
+**Date:** 2024-08-13
+
+**Decision:**
+Tích hợp điểm tín dụng từ Credit Scoring và CIC là đồng bộ trên luồng đăng ký, trước bước phê duyệt. Khi hệ thống Credit Scoring/CIC ngừng hoạt động, hệ thống **đóng cửa an toàn** (không thể tiếp tục hồ sơ).
+
+**Rationale:**
+- Điểm tín dụng là đầu vào bắt buộc cho quyết định hạn mức và lãi suất
+- Không thể phê duyệt hồ sơ mà không có điểm tín dụng
+- Đảm bảo tính toàn vẹn của quyết định cho vay
+
+---
+
+### ADR-005: Approval là quy trình hai giai đoạn
+**Status:** Accepted
+**Date:** 2024-08-13
+
+**Decision:**
+Hồ sơ trải qua bước đánh giá theo quy tắc trước, sau đó mới đến bước phê duyệt thủ công theo phân quyền. Quy tắc không thông qua → tự động từ chối. Quy tắc thông qua → cần phê duyệt thủ công kèm kiểm tra phân quyền.
+
+**Rationale:**
+- Tự động hóa các hồ sơ đơn giản
+- Kiểm soát rủi ro cho các hồ sơ phức tạp
+- Kiểm soát kép cho hạn mức cao
+
+---
+
+### ADR-006: Loan Management là dịch vụ có trạng thái
+**Status:** Accepted
+**Date:** 2024-08-13
+
+**Decision:**
+Quản lý khoản vay là một dịch vụ có trạng thái với các khả năng con là lịch trả nợ, nhắc nợ và xử lý trả nợ. Xử lý thanh toán phải đảm bảo idempotency (chỉ xử lý một lần).
+
+**Rationale:**
+- Cần theo dõi trạng thái khoản vay qua vòng đời
+- Idempotency ngăn chặn xử lý trùng lặp
+- Đảm bảo tính toàn vẹn tài chính

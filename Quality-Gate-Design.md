@@ -2,7 +2,7 @@
 
 ## 1. Tổng Quan
 
-Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình kiểm thử, và chuẩn mực thiết kế phần mềm cho hệ thống Micro Lending. Mục tiêu đảm bảo mã nguồn, kiến trúc, và sản phẩm đạt tiêu chuẩn cao trước khi release.
+Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình kiểm thử, và chuẩn mực thiết kế phần mềm cho hệ thống Micro Lending. Hệ thống cung cấp hai sản phẩm cho khách hàng cá nhân **đang đi làm hưởng lương** và **là khách hàng hiện hữu của ngân hàng**: **Tín chấp (Unsecured Loan)** và **Thấu chi (Overdraft)**. Mục tiêu đảm bảo mã nguồn, kiến trúc, và sản phẩm đạt tiêu chuẩn cao trước khi release.
 
 ---
 
@@ -52,11 +52,11 @@ Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình k
 
 | Loại | Convention | Ví dụ | Tool |
 |------|-----------|------|------|
-| Files | snake_case | `user_service.py`, `loan_handler.js` | SonarQube |
-| Classes | PascalCase | `UserAccount`, `LoanProcessor` | Linter |
-| Functions | camelCase | `getLoanDetails()`, `validateKYC()` | Linter |
-| Constants | UPPER_SNAKE_CASE | `MAX_LOAN_AMOUNT`, `INTEREST_RATE` | Linter |
-| Booleans | is/has prefix | `isVerified`, `hasKYC` | Convention |
+| Files | snake_case | `credit_score_service.py`, `approval_handler.js` | SonarQube |
+| Classes | PascalCase | `CreditScoreCalculator`, `ApprovalProcessor` | Linter |
+| Functions | camelCase | `calculateCreditScore()`, `evaluateRules()` | Linter |
+| Constants | UPPER_SNAKE_CASE | `MAX_LOAN_AMOUNT`, `MAX_TERM_YEARS` | Linter |
+| Booleans | is/has prefix | `isBlacklisted`, `hasStablePayment` | Convention |
 
 ### 2.4 Code Review Requirements
 
@@ -83,9 +83,11 @@ Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình k
 
 | Module | Min Coverage | Acceptance |
 |--------|------------|-----------|
-| **Auth/Security** | 95% | ❌ Fail < 95% |
-| **Loan Engine/Credit** | 90% | ❌ Fail < 90% |
-| **Payment Processing** | 95% | ❌ Fail < 95% |
+| **Credit Scoring Integration** | 95% | ❌ Fail < 95% |
+| **Loan Engine (Tín chấp + Thấu chi)** | 90% | ❌ Fail < 90% |
+| **Approval System** | 95% | ❌ Fail < 95% |
+| **White/Black List** | 90% | ❌ Fail < 90% |
+| **Loan Management** | 90% | ❌ Fail < 90% |
 | **Notifications** | 80% | ❌ Fail < 80% |
 | **Utilities** | 70% | ⚠️ Warning < 70% |
 | **Overall** | 80% | ❌ Fail < 80% |
@@ -104,7 +106,7 @@ Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình k
 **Integration Tests:**
 ```
 - Test API endpoints kết nối database
-- Test third-party integrations (Payment, KYC)
+- Test third-party integrations (Credit Scoring, CIC, Core Banking)
 - Mock external services
 - Database: Use test database (SQLite/PostgreSQL test instance)
 - Speed: < 15 phút
@@ -114,7 +116,10 @@ Quality Gate Design định nghĩa các tiêu chí chất lượng, quy trình k
 ```
 - Framework: Selenium/Cypress (Web), Appium (Mobile)
 - Test critical user journeys:
-  - Sign up → KYC → Vay tiền → Thanh toán
+  - Đăng ký tín chấp → Chấm điểm → Phê duyệt → Giải ngân → Trả nợ
+  - Đăng ký thấu chi → Chấm điểm → Phê duyệt → Kích hoạt → Sử dụng → Trả nợ
+  - Kiểm tra danh sách đen → Từ chối
+  - Đề xuất nâng hạn mức → Chấp nhận
 - Run: Nightly builds
 - Environment: Staging
 - Speed: < 30 phút
@@ -189,34 +194,53 @@ Stage 5: Build (3 min)
 Mỗi feature phải thỏa mãn:
 
 ```gherkin
-Scenario: User can apply for a loan
-  Given user is logged in
-  And user KYC status is VERIFIED
-  When user fills loan form with valid data
-  Then loan application is submitted successfully
-  And user receives confirmation SMS
-  And loan enters review queue
+Scenario: Customer applies for an unsecured loan
+  Given customer is an existing bank customer
+  And customer is a salaried employee
+  And customer is not in the blacklist
+  When customer submits loan application
+  Then system integrates credit score from Credit Scoring and CIC
+  And system calculates limit (max 100M VND) and term (max 7 years)
+  And system calculates personalized interest rate
+  And system evaluates rules
+  And system routes to authority approval
+  And loan is disbursed after approval
+```
+
+```gherkin
+Scenario: Customer in blacklist is rejected
+  Given customer is in the blacklist
+  When customer submits loan application
+  Then system rejects the application
+  And system does not proceed to credit scoring
 ```
 
 ### 4.2 Business Logic Validation
 
 | Business Rule | Validation | Test Case |
 |---------------|-----------|-----------|
-| Max credit limit | Score 800+ → ≤ 50M, Score 600-799 → ≤ 20M | ✅ Test |
-| Interest rate | DTI check, Score-based pricing | ✅ Test |
-| Loan approval | Auto-approve nếu score > X, manual review < X | ✅ Test |
-| Payment calculation | Lãi tính chính xác, không làm tròn sai | ✅ Test |
-| Late fee | +X% sau 3 ngày quá hạn | ✅ Test |
+| Max credit limit | Tín chấp & thấu chi ≤ 100M VND | ✅ Test |
+| Max term | Tín chấp ≤ 7 năm | ✅ Test |
+| Interest rate | Cá nhân hóa theo score (cao → thấp) | ✅ Test |
+| DTI check | Vượt ngưỡng → từ chối hoặc hạ hạn mức | ✅ Test |
+| Blacklist | Luôn từ chối, bất kể điểm tín dụng | ✅ Test |
+| Whitelist | Ưu tiên xử lý, không bỏ qua chấm điểm | ✅ Test |
+| Approval | Quy tắc thông qua → phê duyệt theo phân quyền | ✅ Test |
+| Authority | Người phê duyệt thiếu phân quyền → không thể phê duyệt | ✅ Test |
+| Dual control | Kiểm soát kép cho hạn mức cao | ✅ Test |
+| Payment | Idempotency, chỉ xử lý một lần | ✅ Test |
+| Early repayment | Không phạt | ✅ Test |
+| Limit increase | Chỉ khi thanh toán đúng hạn ổn định | ✅ Test |
 
 ### 4.3 Data Validation
 
 **Input Validation (Server-side):**
 ```
-- Email format: RFC 5322 compliant
-- Phone: Valid Việt Nam phone number
-- Amount: Positive, ≤ credit limit
-- Identity: CMND/CCCD format valid
-- Income: Positive number, format XXX,XXX
+- Customer ID: Tồn tại trong ngân hàng lõi
+- Salary: Positive number
+- Amount: Positive, ≤ credit limit (100M VND)
+- Term: ≤ 7 năm (tín chấp)
+- Credit score: Valid range
 ```
 
 **Output Validation:**
@@ -235,11 +259,11 @@ Scenario: User can apply for a loan
 
 | Endpoint | Response Time | Throughput |
 |----------|--------------|-----------|
-| `POST /auth/login` | < 500ms | 100 req/s |
-| `GET /loans/me` | < 200ms | 500 req/s |
-| `POST /loans/apply` | < 2000ms | 50 req/s |
-| `POST /transactions/pay` | < 1000ms | 100 req/s |
-| `GET /schedules/:id` | < 100ms | 1000 req/s |
+| `POST /applications/apply` | < 2000ms | 50 req/s |
+| `POST /credit-score/calculate` | < 1000ms | 100 req/s |
+| `POST /approvals/evaluate` | < 500ms | 100 req/s |
+| `POST /payments/process` | < 1000ms | 100 req/s |
+| `GET /schedules/:loan_id` | < 100ms | 1000 req/s |
 
 **Acceptance:** ❌ Fail nếu vượt 20% threshold
 
@@ -247,8 +271,8 @@ Scenario: User can apply for a loan
 
 | Operation | Max Time | Acceptance |
 |----------|----------|-----------|
-| Get user by ID | < 10ms | Index trên ID |
-| List loans with filter | < 200ms | Index trên user_id, status |
+| Get customer by ID | < 10ms | Index trên ID |
+| List applications with filter | < 200ms | Index trên customer_id, status |
 | Calculate credit score | < 500ms | Cached |
 | Submit loan application | < 1000ms | Async processing |
 
@@ -282,6 +306,8 @@ Scenario: User can apply for a loan
 - [ ] Rate limiting implemented
 - [ ] Input sanitization
 - [ ] Output encoding
+- [ ] RBAC enforcement cho người phê duyệt
+- [ ] Audit log tất cả hành động phê duyệt
 
 ### 6.2 Dependency Vulnerability Scan
 
@@ -317,7 +343,7 @@ Action: ❌ Fail nếu Critical/High vulnerabilities
 |-----------|--------|--------|
 | Database passwords | AWS Secrets Manager / HashiCorp Vault | IAM roles |
 | API keys | Environment variables (CI/CD secrets) | Encrypted |
-| Private keys | Vault | Restricted access |
+| Credit Scoring/CIC credentials | Vault | Restricted access |
 | Tokens | In-memory (không log) | Secure |
 
 **Validation:**
@@ -350,11 +376,11 @@ Result: ❌ Fail nếu tìm thấy secrets
 # OpenAPI 3.0 spec required
 openapi: 3.0.0
 paths:
-  /loans/apply:
+  /applications/apply:
     post:
       summary: "Submit loan application"
       tags:
-        - "Loans"
+        - "Applications"
       parameters:
         - name: "amount"
           in: "query"
@@ -369,7 +395,7 @@ paths:
               schema:
                 type: "object"
                 properties:
-                  loan_id:
+                  application_id:
                     type: "string"
                   status:
                     type: "string"
@@ -383,18 +409,17 @@ paths:
 
 | Requirement | Validation | Frequency |
 |------------|-----------|-----------|
-| **PCI DSS** | No credit card data stored, tokenization used | Per release |
-| **GDPR** | Data retention policy, user consent logged | Per feature |
 | **Data Protection** | Encryption at rest & in transit | Per release |
 | **Audit Logging** | All transactions logged with user/time | Per release |
 | **Liquidity** | Financial calculation accuracy | Weekly |
+| **Luật ngân hàng Việt Nam** | Tuân thủ pháp lý | Per release |
 
 ### 8.2 Audit Trail Requirements
 
 Tất cả các action quan trọng phải log:
 ```sql
 INSERT INTO audit_logs (
-  user_id, 
+  customer_id, 
   action, 
   resource, 
   timestamp, 
@@ -405,11 +430,12 @@ INSERT INTO audit_logs (
 ```
 
 **Actions cần log:**
-- Login/Logout
-- KYC submission/approval
 - Loan application/approval/rejection
 - Loan disbursement
+- Overdraft activation
 - Payment processing
+- White/Black list management
+- Limit increase proposal
 - Admin actions
 - Data access (sensitive data)
 
@@ -452,6 +478,7 @@ Release Manager Approval → Production Deployment
 | Response time | > 2x baseline | 🟡 Alert |
 | Failed transactions | > 10/hour | 🔴 Rollback |
 | Uptime | < 99.5% | 🔴 Rollback |
+| Credit Scoring failure | > 5% | 🟡 Alert |
 
 ---
 
@@ -467,6 +494,8 @@ Release Manager Approval → Production Deployment
 - Security incidents
 - Deployment frequency
 - Mean time to recovery (MTTR)
+- Credit scoring success rate
+- Approval rate
 ```
 
 **Review Cadence:**
